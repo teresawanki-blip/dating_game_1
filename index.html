@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>社交偵探 1.0：心動定係感動？</title>
+    <style>
+        :root {
+            --friend-color: #3498db;
+            --love-color: #e74c3c;
+            --bg-color: #f4f7f6;
+        }
+
+        body { 
+            font-family: 'Microsoft JhengHei', 'Heiti TC', sans-serif; 
+            background-color: var(--bg-color); 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 20px;
+            margin: 0;
+        }
+
+        h1 { color: #2c3e50; margin-bottom: 5px; }
+        .subtitle { color: #7f8c8d; margin-bottom: 20px; }
+
+        .game-container { 
+            display: flex; 
+            justify-content: space-around; 
+            width: 100%; 
+            max-width: 900px; 
+            gap: 20px;
+        }
+
+        .bin { 
+            flex: 1;
+            height: 250px; 
+            border: 4px dashed #bdc3c7; 
+            border-radius: 25px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            background-color: white; 
+            transition: all 0.3s ease;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .bin#friendship { border-color: var(--friend-color); color: var(--friend-color); }
+        .bin#love { border-color: var(--love-color); color: var(--love-color); }
+
+        .bin.hover { transform: scale(1.02); background-color: #fcfcfc; border-style: solid; }
+
+        .bin h2 { font-size: 2.2em; margin: 10px 0; }
+        .bin p { font-size: 1.1em; font-weight: bold; margin: 0; }
+
+        #card-area {
+            margin: 40px 0;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+        }
+
+        .card { 
+            width: 350px; 
+            min-height: 100px;
+            padding: 25px; 
+            background-color: #fff; 
+            border-radius: 20px; 
+            box-shadow: 0 15px 30px rgba(0,0,0,0.1); 
+            cursor: grab; 
+            text-align: center; 
+            font-size: 1.5em; 
+            font-weight: bold; 
+            border: 3px solid #34495e; 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            color: #2c3e50;
+        }
+
+        .card:active { cursor: grabbing; }
+
+        #info-panel {
+            text-align: center;
+            width: 100%;
+            max-width: 600px;
+        }
+
+        #message { height: 40px; font-size: 1.3em; font-weight: bold; margin-bottom: 10px; }
+        .correct { color: #27ae60; }
+        .wrong { color: #e74c3c; }
+
+        .stats { font-size: 1.2em; color: #34495e; margin-bottom: 15px; }
+
+        button { 
+            padding: 12px 30px; 
+            font-size: 1.1em; 
+            cursor: pointer; 
+            background: #34495e; 
+            color: white; 
+            border: none; 
+            border-radius: 50px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #2c3e50; }
+
+        @media (max-width: 600px) {
+            .game-container { flex-direction: column; align-items: center; }
+            .bin { width: 90%; height: 180px; }
+            .card { width: 80%; font-size: 1.2em; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>社交偵探 1.0：心動定係感動？</h1>
+    <p class="subtitle">分辨內心的感覺：將情境牌拉入正確的籃子</p>
+
+    <div class="game-container">
+        <div id="friendship" class="bin" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <h2>友情 👬</h2>
+            <p>（大家玩、好輕鬆、冇壓力）</p>
+        </div>
+        <div id="love" class="bin" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <h2>愛情 💖</h2>
+            <p>（只想要佢、心跳、會呷醋）</p>
+        </div>
+    </div>
+
+    <div id="card-area">
+        <div id="current-card" class="card" draggable="true" ondragstart="drag(event)">載入中...</div>
+    </div>
+
+    <div id="info-panel">
+        <div id="message"></div>
+        <div class="stats">進度: <span id="total">0</span> / 20 | 正確: <span id="score">0</span></div>
+        <button onclick="resetGame()">重新開始遊戲</button>
+    </div>
+
+    <script>
+        const scenarios = [
+            // 友情類 (Focus: 共同興趣、大眾化)
+            { text: "見到佢同其他人玩，我覺得好熱鬧，想加入埋一份", type: "friendship" },
+            { text: "我會同佢講下最近有咩好玩嘅 Game 或好聽嘅歌", type: "friendship" },
+            { text: "同佢相處嘅時候，我覺得好放鬆，唔使點樣扮型", type: "friendship" },
+            { text: "我覺得佢個人幾好，想介紹俾我其他好兄弟認識", type: "friendship" },
+            { text: "佢唔覆我訊息，我覺得冇所謂，可能佢忙緊", type: "friendship" },
+            { text: "我會同佢一齊討論功課，或者一齊做小組專題", type: "friendship" },
+            { text: "我想一班人一齊去食下午茶", type: "friendship" },
+            { text: "我當佢係「兄弟」或者「姐妹」咁看待", type: "friendship" },
+            { text: "我見到佢有困難，會好似幫其他同學咁幫佢", type: "friendship" },
+            { text: "大家相處好似平輩咁，冇話邊個要聽邊個話", type: "friendship" },
+
+            // 愛情類 (Focus: 特別感、獨佔感)
+            { text: "我會成日喺 Instagram 偷偷地睇佢以前嘅舊相", type: "love" },
+            { text: "佢同其他人玩得好開心，我心入面會覺得酸溜溜", type: "love" },
+            { text: "我會好在意自己喺佢面前嘅形象，會執下頭髮", type: "love" },
+            { text: "我想成為佢心目中最特別嗰個人", type: "love" },
+            { text: "佢遲咗覆我訊息，我會忍唔住一直睇住個手機", type: "love" },
+            { text: "聽緊情歌嘅時候，我會不自覺咁諗起佢", type: "love" },
+            { text: "我想發掘一啲只屬於我哋兩個人嘅秘密", type: "love" },
+            { text: "我會想知道佢鍾意咩類型嘅男仔或女仔", type: "love" },
+            { text: "只要見到佢，我今日嘅心情就會變得好好", type: "love" },
+            { text: "我會想喺佢生日嘅時候，送一份獨一無二嘅驚喜俾佢", type: "love" }
+        ];
+
+        let currentCardIndex = 0;
+        let score = 0;
+        let gameScenarios = [];
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function displayNextCard() {
+            const card = document.getElementById('current-card');
+            if (currentCardIndex < gameScenarios.length) {
+                card.innerText = gameScenarios[currentCardIndex].text;
+                card.style.display = 'flex';
+                document.getElementById('message').innerText = "";
+            } else {
+                card.style.display = 'none';
+                document.getElementById('message').innerHTML = "<span class='correct'>任務完成！你已經清楚分辨友情同愛情喇！</span>";
+            }
+        }
+
+        function allowDrop(ev) {
+            ev.preventDefault();
+            const bin = ev.target.closest('.bin');
+            if (bin) bin.classList.add('hover');
+        }
+
+        function dragLeave(ev) {
+            const bin = ev.target.closest('.bin');
+            if (bin) bin.classList.remove('hover');
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+        }
+
+        function drop(ev) {
+            ev.preventDefault();
+            const bin = ev.target.closest('.bin');
+            if (!bin) return;
+            
+            bin.classList.remove('hover');
+            const binId = bin.id;
+            const correctAnswer = gameScenarios[currentCardIndex].type;
+            const messageEl = document.getElementById('message');
+
+            if (binId === correctAnswer) {
+                score++;
+                messageEl.innerHTML = "<span class='correct'>答對了！✅</span>";
+            } else {
+                messageEl.innerHTML = "<span class='wrong'>再感受下，呢種感覺比較接近邊種？❌</span>";
+            }
+
+            currentCardIndex++;
+            document.getElementById('score').innerText = score;
+            document.getElementById('total').innerText = currentCardIndex;
+            
+            // 延遲一秒顯示下一張，讓學生看清楚回饋
+            setTimeout(displayNextCard, 1000);
+        }
+
+        function resetGame() {
+            score = 0;
+            currentCardIndex = 0;
+            gameScenarios = shuffle([...scenarios]);
+            document.getElementById('score').innerText = "0";
+            document.getElementById('total').innerText = "0";
+            document.getElementById('message').innerText = "";
+            displayNextCard();
+        }
+
+        // 啟動遊戲
+        window.onload = resetGame;
+    </script>
+</body>
+</html>
